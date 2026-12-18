@@ -27,7 +27,8 @@ def test_key_name(h, want):
     assert key_name(h) == want
 
 
-@pytest.mark.parametrize("v,want", [(None, True), ("", True), ("  ", True), ("nan", True), ("None", True), (0, False), ("x", False)])
+@pytest.mark.parametrize("v,want", [
+    (None, True), ("", True), ("  ", True), ("nan", True), ("None", True), (0, False), ("x", False)])
 def test_is_blank(v, want):
     assert is_blank(v) is want
 

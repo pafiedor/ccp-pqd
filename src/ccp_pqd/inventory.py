@@ -7,6 +7,7 @@ first. A file that cannot be read is listed with a note; it never stops the run.
 from __future__ import annotations
 
 import csv
+import itertools
 import os
 import re
 import zipfile
@@ -71,7 +72,7 @@ def classify_file(wd: Workdir, path: Path) -> dict:
     try:
         if rec["ext"] == "csv":
             with open(path, encoding="utf-8-sig", errors="replace", newline="") as fh:
-                rows = [row for _, row in zip(range(_HEADER_SEARCH_ROWS), csv.reader(fh))]
+                rows = list(itertools.islice(csv.reader(fh), _HEADER_SEARCH_ROWS))
             for i, row in enumerate(rows):
                 if _is_header(row):
                     rec["std_sheets"] = path.name

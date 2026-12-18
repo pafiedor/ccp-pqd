@@ -38,3 +38,8 @@ class Workdir:
             except ValueError:
                 continue
         raise ValueError(f"{path} is not under raw or staging")
+
+    def physical(self, logical: str) -> Path:
+        """Inverse of logical()."""
+        name, _, rest = logical.partition("/")
+        return {"raw": self.raw, "staging": self.staging}[name] / rest
