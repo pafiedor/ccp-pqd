@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccp-pqd"
+version = "0.1.0"
+description = "Point-in-time panel from the CPMI-IOSCO public quantitative disclosures of European CCPs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Paweł Fiedor"}]
+dependencies = ["pandas>=2.0", "pyarrow>=14", "python-calamine>=0.2", "requests>=2.31"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "openpyxl>=3.1", "ruff>=0.4"]
+
+[project.scripts]
+ccp-pqd = "ccp_pqd.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ccp_pqd = ["data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]

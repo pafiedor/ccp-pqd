@@ -1,0 +1,18 @@
+ccp_id,name,lei,country,authority,status,source
+nasdaq_clearing,Nasdaq Clearing AB,54930002A8LR1AAUCU78,SE,Finansinspektionen,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+cboe_clear_europe,Cboe Clear Europe N.V.,724500937F740MHCX307,NL,DNB,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+kdpw_ccp,KDPW_CCP,2594000K576D5CQXI987,PL,KNF,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+eurex_clearing,Eurex Clearing AG,529900LN3S50JPU47S06,DE,BaFin,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+euronext_clearing,Cassa di Compensazione e Garanzia (Euronext Clearing),8156006407E264D2C725,IT,Banca d'Italia,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+lch_sa,LCH SA,R1IO4YJ0O79SMWVCHB58,FR,ACPR,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+ecc,European Commodity Clearing AG,529900M6JY6PUZ9NTA71,DE,BaFin,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+keler_ccp,KELER CCP,529900MHIW6Z8OTOAH28,HU,MNB,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+ccp_austria,CCP Austria (CCP.A),529900QF6QY66QULSI15,AT,FMA,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+bme_clearing,BME Clearing,5299009QA8BBE2OOB349,ES,CNMV,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+omiclear,OMIClear - C.C. S.A.,5299001PSXO7X2JX4W10,PT,CMVM,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+ice_clear_nl,ICE Clear Netherlands B.V.,7245003TLNC4R9XFDX32,NL,DNB,EU authorised (check activity),ESMA70-148-2567 (6 Oct 2026)
+euronext_clearing_athens,Euronext Clearing Athens (ex-AthexClear),213800IW53U9JMJ4QR40,GR,HCMC,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+skdd_ccp,SKDD-CCP Smart Clear,747800E0OA8S9CM7RR46,HR,HANFA,EU authorised,ESMA70-148-2567 (6 Oct 2026)
+ccp_ro,CCP.RO Bucharest,7872004WJCHXMMAD8Z48,RO,ASF,EU authorised (1 Jul 2026),ESMA70-148-2567 (6 Oct 2026)
+lch_ltd,LCH Ltd,F226TOH6YD6XJB17KS62,UK,Bank of England,Tier 2 third-country,ESMA third-country list
+ice_clear_europe,ICE Clear Europe,5R6J7JCQRIPQR1EEP713,UK,Bank of England,Tier 2 third-country,ESMA third-country list

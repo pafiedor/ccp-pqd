@@ -1,0 +1,18 @@
+# local working data: never tracked
+/_baseline/
+/_local/
+/.superpowers/
+/raw/
+/staging/
+/inventory/
+/data/
+*.parquet
+*.xlsx
+*.xls
+*.zip
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
