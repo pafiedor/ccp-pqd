@@ -57,8 +57,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def download(rows: list[dict], wd: Workdir, get: Callable | None = None, recheck: bool = False,
-             sleep: Callable[[float], None] = time.sleep, now: Callable[[], dt.datetime] = dt.datetime.now) -> list[dict]:
+def download(
+    rows: list[dict],
+    wd: Workdir,
+    get: Callable | None = None,
+    recheck: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], dt.datetime] = dt.datetime.now,
+) -> list[dict]:
     """Fetch each row's file into raw/<ccp_id>/ and append to inventory/download_log.csv.
 
     A file already present is skipped. With `recheck`, it is fetched again and compared: identical content
