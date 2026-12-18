@@ -1,6 +1,7 @@
 # local working data: never tracked
 /_baseline/
 /_local/
+/work/
 /.superpowers/
 /raw/
 /staging/

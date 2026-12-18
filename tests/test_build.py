@@ -59,3 +59,44 @@ def test_codebook_reads_guide_sheets_and_newest_file_wins(wd):
     cb = build_codebook(wd, ["ecc"])
     assert cb.to_dict("records") == [{"field": "4.1.1", "title": "new title", "description": "Own capital",
                                       "values": "", "datatype": "Numeric", "guide_src": "raw/ecc/ECC_PQD_2026Q2.xlsx"}]
+
+
+def test_build_lists_unreadable_files_and_carries_on(wd):
+    write_wide_xlsx(wd.raw / "ecc" / "ECC_PQD_2026Q1.xlsx", "s", 0, ["ReportDate", "6.1.1"], [["2026-03-31", 1]])
+    (wd.raw / "ecc" / "broken_2026Q2.xlsx").write_bytes(b"<html>error</html>")
+    result = build(wd, ["ecc"])
+    assert result.long_rows == 1 and [path for path, _ in result.unreadable] == ["raw/ecc/broken_2026Q2.xlsx"]
+
+
+def test_file_that_fails_only_when_read_in_full_does_not_stop_the_build(wd):
+    write_wide_xlsx(wd.raw / "ecc" / "ECC_PQD_2026Q1.xlsx", "s", 0, ["ReportDate", "6.1.1"], [["2026-03-31", 1]])
+    (wd.raw / "ecc" / "big_2026Q2.csv").write_text("ReportDate,6.1.1\n2026-06-30,1\n2026-06-30," + "x" * 200000 + "\n")
+    result = build(wd, ["ecc"])
+    assert result.long_rows == 1 and [path for path, _ in result.unreadable] == ["raw/ecc/big_2026Q2.csv"]
+
+
+def test_rows_with_values_but_no_report_date_are_counted(wd):
+    write_wide_xlsx(wd.raw / "ecc" / "ECC_PQD_2026Q1.xlsx", "s", 0, ["ReportDate", "6.1.1"],
+                    [["2026-03-31", 1], [None, 7e9], [None, None]])
+    result = build(wd, ["ecc"])
+    assert result.undated_rows == {"ecc": 1} and result.long_rows == 1
+
+
+def test_documented_recipe_finds_the_restated_value(wd):
+    _two_quarters(wd)
+    build(wd, ["ecc"])
+    panel = pd.read_parquet(wd.data / "pqd_long.parquet")
+    series = ["ccp_id", "quarter", "field", "report_level_id", "description", "currency"]
+    first = panel[panel.pit].groupby(series, dropna=False).value_num.sum()
+    last = panel[panel.latest].groupby(series, dropna=False).value_num.sum()
+    restated = (last - first).dropna()[lambda change: change != 0]
+    assert len(restated) == 1 and restated.index[0][1] == "2026Q1" and restated.iloc[0] == 0.5
+
+
+def test_documents_that_are_not_tables_are_listed_but_not_reported_as_unreadable(wd):
+    write_wide_xlsx(wd.raw / "ecc" / "ECC_PQD_2026Q1.xlsx", "s", 0, ["ReportDate", "6.1.1"], [["2026-03-31", 1]])
+    (wd.raw / "ecc" / "Disclosure_202012.pdf").write_bytes(b"%PDF-1.7 ...")
+    result = build(wd, ["ecc"])
+    assert result.unreadable == []
+    files = pd.read_csv(wd.inventory / "files.csv", keep_default_na=False)
+    assert files.loc[files.path == "raw/ecc/Disclosure_202012.pdf", "note"].iloc[0] == "not a table file"

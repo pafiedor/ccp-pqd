@@ -48,7 +48,7 @@ def unzip_archives(wd: Workdir, ccps: list[str]) -> tuple[int, list[dict]]:
         for path in _files(wd.raw / ccp):
             if path.suffix.lower() != ".zip":
                 continue
-            out = wd.staging / path.parent.name / path.stem
+            out = wd.staging / ccp / path.stem
             if out.is_dir():
                 continue
             try:
@@ -69,6 +69,9 @@ def classify_file(wd: Workdir, path: Path) -> dict:
     logical = wd.logical(path)
     rec = dict(ccp_id=logical.split("/")[1], path=logical, ext=path.suffix.lstrip(".").lower(), n_sheets=0,
                std_sheets="", agg_sheet="", first_report_date="", note="")
+    if not _TABLE_MEMBER.search(path.name):
+        rec["note"] = "not a table file"
+        return rec
     try:
         if rec["ext"] == "csv":
             with open(path, encoding="utf-8-sig", errors="replace", newline="") as fh:

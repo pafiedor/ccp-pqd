@@ -21,6 +21,8 @@ from .normalize import quarter_from_date
 
 RECORD_KEY = ["ccp_id", "quarter", "field", "report_level_id", "description", "currency", "system",
               "file_segment", "src_sheet", "rec"]
+# fetch --recheck saves changed content beside the original as <name>.rev<YYYYMMDD><ext>
+_REVISED_COPY = r"\.rev(\d{8})(?=\.[^./]+$)"
 _CCP_AUSTRIA_SEGMENTS = {"Electricity": "Electricity Spot Market", "Securities": "Securities Market"}
 
 
@@ -90,8 +92,12 @@ def select_point_in_time(df: pd.DataFrame) -> pd.DataFrame:
     vintage = df.vintage.fillna("").astype(str)
     per_quarter = vintage.groupby([df.ccp_id, df.quarter.fillna("")])
     usable = df.quarter.notna() & df.vintage.notna()
-    df["pit"] = usable & vintage.eq(per_quarter.transform("min"))
-    df["latest"] = usable & vintage.eq(per_quarter.transform("max"))
+    # A revised copy of a file is the same publication, changed later at the source: the original stays
+    # the point-in-time version and the newest copy is the latest.
+    copy_date = df.src_path.str.extract(_REVISED_COPY)[0].fillna("")
+    per_file = copy_date.groupby(df.src_path.str.replace(_REVISED_COPY, "", regex=True))
+    df["pit"] = usable & vintage.eq(per_quarter.transform("min")) & copy_date.eq(per_file.transform("min"))
+    df["latest"] = usable & vintage.eq(per_quarter.transform("max")) & copy_date.eq(per_file.transform("max"))
 
     key = df[RECORD_KEY].astype(str).agg("|".join, axis=1)
     # The same record with the same value in two files of one vintage is a re-upload: keep one copy.

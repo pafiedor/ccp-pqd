@@ -40,12 +40,13 @@ def http_get(url: str, timeout: float = 90):
 
 def _file_name(url: str, label: str) -> str:
     parsed = urlparse(url)
-    name = unquote(parsed.path.rsplit("/", 1)[-1]).replace(" ", "_")
+    # decode first, then keep only the last path component: an encoded separator must not survive
+    name = re.split(r"[\\/]", unquote(parsed.path))[-1].replace(" ", "_")
     if _FILE_NAME.search(name):
         return name
     # an address that does not end in a file name: use the label, prefixed by the query's identifier
     prefix = re.sub(r"\W", "", parsed.query)[-10:] + "_" if parsed.query else ""
-    return prefix + label.replace(" ", "_")
+    return prefix + re.sub(r"[\\/\s]", "_", label)
 
 
 def _is_file(response) -> bool:

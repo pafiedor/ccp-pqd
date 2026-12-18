@@ -32,8 +32,8 @@ def test_empty_file_is_listed_with_a_note(wd):
 
 
 def test_folders_outside_the_universe_are_ignored(wd):
-    (wd.raw / "ice_irm").mkdir(parents=True)
-    (wd.raw / "ice_irm" / "x.csv").write_text("a,b\n1,2\n")
+    (wd.raw / "board_papers").mkdir(parents=True)
+    (wd.raw / "board_papers" / "x.csv").write_text("a,b\n1,2\n")
     assert build_inventory(wd).empty
 
 
@@ -69,3 +69,8 @@ def test_corrupt_archive_is_listed_with_a_note(wd):
     (wd.raw / "omiclear" / "2024.zip").write_bytes(b"not a zip")
     inv = build_inventory(wd, ["omiclear"])
     assert list(inv.path) == ["raw/omiclear/2024.zip"] and inv.loc[0, "note"].startswith("ERR")
+
+
+def test_archive_in_a_subfolder_is_staged_under_its_ccp(wd):
+    write_zip(wd.raw / "omiclear" / "2024" / "h1.zip", {"a.csv": b"ReportDate,6.1.1\n2024-03-31,1\n"})
+    assert list(build_inventory(wd, ["omiclear"]).path) == ["staging/omiclear/h1/a.csv"]

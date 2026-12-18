@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import requests
 
 from .build import build
 from .coverage import coverage
@@ -21,6 +22,10 @@ from .workdir import Workdir
 
 class UsageError(Exception):
     """A mistake in how the command was called; reported in one line, exit code 2."""
+
+
+class SourceError(Exception):
+    """A source page that answered, but not with the page."""
 
 
 def _ccps(names: list[str], with_files_only: bool = True) -> list[str]:
@@ -43,35 +48,56 @@ def _panel(wd: Workdir) -> pd.DataFrame:
     return pd.read_parquet(path)
 
 
+def _page_text(url: str) -> str:
+    response = http_get(url)
+    if response.status_code != 200:
+        raise SourceError(f"HTTP {response.status_code}")
+    return response.text
+
+
+def _listed(ccp: str) -> list[dict] | None:
+    """Files a CCP lists, or None (with one line on stderr) when it lists none by itself or cannot be reached."""
+    source = SOURCES[ccp]
+    if source.kind == "manual":
+        print(f"{ccp}: {source.note} ({source.page})", file=sys.stderr)
+        return []
+    try:
+        return discover(ccp, _page_text)
+    except SourceError as exc:
+        print(f"{ccp}: {exc} from {source.page}", file=sys.stderr)
+    except requests.RequestException as exc:
+        print(f"{ccp}: {exc.__class__.__name__} reaching {source.page}", file=sys.stderr)
+    return None
+
+
 def _discover(wd, args):
-    rows = []
+    rows, failed = [], False
     for ccp in _ccps(args.ccp, with_files_only=False):
-        source = SOURCES[ccp]
-        if source.kind == "manual":
-            print(f"{ccp}: {source.note} ({source.page})", file=sys.stderr)
-            continue
-        rows += discover(ccp, lambda url: http_get(url).text)
+        found = _listed(ccp)
+        failed |= found is None
+        rows += found or []
     writer = csv.DictWriter(sys.stdout, fieldnames=["ccp_id", "period", "url", "label", "source_page"])
     writer.writeheader()
     writer.writerows(rows)
-    return 0
+    return 1 if failed else 0
 
 
 def _fetch(wd, args):
     total = {"saved": 0, "changed": 0, "unchanged": 0, "failed": 0}
+    failed = False
     for ccp in _ccps(args.ccp, with_files_only=False):
-        source = SOURCES[ccp]
-        if source.kind == "manual":
-            print(f"{ccp}: {source.note} ({source.page})", file=sys.stderr)
-            continue
-        for entry in download(discover(ccp, lambda url: http_get(url).text), wd, recheck=args.recheck):
+        found = _listed(ccp)
+        failed |= found is None
+        for entry in download(found or [], wd, recheck=args.recheck):
+            if entry["status"] == "changed":
+                print(f"{ccp}: changed at the source, saved as {entry['path']}")
             if entry["status"] in ("changed", "unchanged"):
                 kind = entry["status"]
             else:
                 kind = "saved" if entry["path"] else "failed"
             total[kind] += 1
     print(", ".join(f"{n} {kind}" for kind, n in total.items()))
-    return 0
+    return 1 if failed else 0
 
 
 def _build(wd, args):
@@ -80,7 +106,13 @@ def _build(wd, args):
     result = build(wd, ccps)
     print(f"{result.long_rows:,} rows, {result.revision_rows:,} revision rows, {result.ccps} CCPs")
     for ccp, n in sorted(result.dropped_rows.items()):
-        print(f"{ccp}: dropped {n} rows with no report date")
+        print(f"{ccp}: dropped {n} rows whose report date is not a date")
+    for ccp, n in sorted(result.undated_rows.items()):
+        print(f"{ccp}: skipped {n} rows that hold a value but no report date")
+    if result.unreadable:
+        print(f"{len(result.unreadable)} files could not be read and were left out:")
+        for path, reason in result.unreadable:
+            print(f"  {path}: {reason}")
     return 0
 
 

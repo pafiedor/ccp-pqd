@@ -88,3 +88,12 @@ def test_saved_name_comes_from_the_url_or_the_label(wd, url, label, want):
     row = {**ROW, "url": url, "label": label}
     log = download([row], wd, get=Server((200, BODY)), sleep=lambda s: None, now=lambda: NOW)
     assert log[0]["path"] == f"raw/ecc/{want}"
+
+
+@pytest.mark.parametrize("url,label,want", [
+    ("https://c.example/a/..%2F..%2Fescaped_2026Q1.xlsx", "x", "escaped_2026Q1.xlsx"),
+    ("https://c.example/download?id=7", "../a/b 2026Q1.xlsx", "id7_.._a_b_2026Q1.xlsx")])
+def test_saved_name_cannot_leave_the_ccp_folder(wd, url, label, want):
+    row = {**ROW, "url": url, "label": label}
+    log = download([row], wd, get=Server((200, BODY)), sleep=lambda s: None, now=lambda: NOW)
+    assert log[0]["path"] == f"raw/ecc/{want}" and (wd.raw / "ecc" / want).exists()

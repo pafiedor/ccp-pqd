@@ -1,6 +1,5 @@
-from ccp_pqd.parse import LONG_COLUMNS, parse_ccp, parse_rows
-
 from ccp_pqd.inventory import build_inventory
+from ccp_pqd.parse import LONG_COLUMNS, parse_ccp, parse_rows
 from fixtures import write_long_xlsx, write_wide_xlsx, write_zip
 
 META = {"ccp_id": "x", "src_path": "raw/x/f_2026Q1.xlsx", "src_sheet": "s", "file_period": "2026Q1"}

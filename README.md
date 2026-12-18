@@ -35,7 +35,7 @@ The 15 CCPs authorised in the EU and the two UK CCPs recognised as Tier 2. Quart
 | `lch_ltd` | LCH Ltd | UK | 2020Q1 | 2026Q3 | 27 |  | automated |
 | `ice_clear_europe` | ICE Clear Europe | UK | 2016Q4 | 2026Q3 | 40 |  | automated (address pattern) |
 
-"Gaps" are quarters missing between the first and the last. The same table is in `manifest/coverage.csv`.
+"Gaps" are quarters missing between the first and the last. The figures come from `manifest/coverage.csv`.
 
 ## The point-in-time design
 
@@ -53,9 +53,13 @@ selections follow:
 import pandas as pd
 
 panel = pd.read_parquet("data/pqd_long.parquet")
-im = panel[(panel.field == "6.1.1") & panel.pit]                      # initial margin, as first known
-restated = panel[panel.latest & ~panel.pit]                            # values that were later changed
-first_and_last = panel[panel.pit | panel.latest].groupby(["ccp_id", "quarter", "field"]).value_num.nunique()
+im = panel[(panel.field == "6.1.1") & panel.pit]          # initial margin, as first known
+
+# values that were later restated: compare the first and the latest publication of each series
+series = ["ccp_id", "quarter", "field", "report_level_id", "description", "currency"]
+first = panel[panel.pit].groupby(series, dropna=False).value_num.sum()
+last = panel[panel.latest].groupby(series, dropna=False).value_num.sum()
+restated = (last - first).dropna()[lambda change: change != 0]
 ```
 
 Each repair the build makes to a date is recorded on the row, in `quarter_src` and `vintage_src`, so the
@@ -74,12 +78,15 @@ ccp-pqd flags                 # write data/quality_flags.csv
 ccp-pqd verify --manifest ../manifest/files.csv
 ```
 
-`fetch --recheck` downloads files again and reports any that changed at the source; the old file is kept
-and the new one is saved beside it. `ccp-pqd panel total-im --fx rates.csv` builds a worked example, total
+`build` ends with a summary: the files it could not read, and the rows it skipped for want of a usable
+report date. `inventory/files.csv` lists every file it looked at and the sheets it recognised.
+
+`fetch --recheck` downloads files again and names any that changed at the source. The old file is kept and
+the new one is saved beside it; in the panel the original stays `pit` and the newest copy becomes `latest`. `ccp-pqd panel total-im --fx rates.csv` builds a worked example, total
 initial margin per CCP and quarter in euro, from the ECB's daily reference rates.
 
 The client identifies itself as `ccp-pqd/<version>` with this repository's address. Set
-`CCP_PQD_USER_AGENT` to add your own contact. It does not pretend to be a browser, and where a site turns
+`CCP_PQD_USER_AGENT` to replace that with a string carrying your own contact. It does not pretend to be a browser, and where a site turns
 it away the table above says so.
 
 ## What `verify` tells you
@@ -106,7 +113,7 @@ The build handles each of these; the table is here so that nobody has to find th
 | Cboe Clear Europe | Early files hold instrument-level rows in section 23, about ten thousand per field | Kept; aggregate before use |
 | Cboe, Euronext Clearing, BME | Early quarters survive only as history in later files | `pit` takes them from the earliest file that has them |
 | Euronext Clearing | 2022Q1 and 2022Q2 were served under one undated filename | Both kept, collected by hand |
-| Euronext Clearing | Some early files carry no date at all | Rows kept with no quarter; they are in neither `pit` nor `latest` |
+| Euronext Clearing | Some early files state no reporting period that can be read, in the filename or in the rows | Rows kept with no quarter; they are in neither `pit` nor `latest` |
 | KDPW_CCP | Decimal commas from 2025Q4 | Read as numbers |
 | CCP Austria | Annual workbooks; from 2025 one per market, sharing one identifier | `file_segment` tells them apart |
 | Eurex Clearing | 2015 and 2016 files tag each clearing service as the CCP | The entity row is used for totals |

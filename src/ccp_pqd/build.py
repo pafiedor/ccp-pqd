@@ -23,6 +23,8 @@ class BuildResult:
     revision_rows: int
     ccps: int
     dropped_rows: dict[str, int]  # rows removed because their report date held no digit, per CCP
+    undated_rows: dict[str, int]  # rows skipped because they held a value but no report date, per CCP
+    unreadable: list[tuple[str, str]]  # (path, reason) for each file that could not be read
 
 
 def _through_parquet(df: pd.DataFrame) -> pd.DataFrame:
@@ -37,9 +39,15 @@ def build(wd: Workdir, ccps: list[str] | None = None) -> BuildResult:
     """Inventory, parse and date every file; write data/pqd_long.parquet and data/pqd_revisions.parquet."""
     ccps = sorted(ccps if ccps is not None else ccp_ids())
     inventory = build_inventory(wd, ccps)
+    unreadable = [(r.path, r.note) for r in inventory.itertuples() if str(r.note).startswith("ERR")]
+    undated: dict[str, int] = {}
     parts, revision_parts = [], []
     for ccp in ccps:
-        long_, revisions = parse_ccp(wd, ccp, inventory)
+        issues: dict = {}
+        long_, revisions = parse_ccp(wd, ccp, inventory, issues)
+        unreadable += issues["unreadable"]
+        if issues.get("undated_rows"):
+            undated[ccp] = issues["undated_rows"]
         if len(long_):
             parts.append(_through_parquet(long_))
         if len(revisions):
@@ -60,4 +68,4 @@ def build(wd: Workdir, ccps: list[str] | None = None) -> BuildResult:
     panel.to_parquet(wd.data / "pqd_long.parquet", index=False)
     revisions.astype(str).to_parquet(wd.data / "pqd_revisions.parquet", index=False)
     return BuildResult(long_rows=len(panel), revision_rows=len(revisions), ccps=panel.ccp_id.nunique(),
-                       dropped_rows=dropped)
+                       dropped_rows=dropped, undated_rows=undated, unreadable=unreadable)

@@ -84,3 +84,39 @@ def test_verify_exit_codes(tmp_path, capsys):
 def test_discover_prints_the_note_for_a_manual_source(tmp_path, capsys):
     assert main(["--workdir", str(tmp_path), "discover", "nasdaq_clearing"]) == 0
     assert "by hand" in capsys.readouterr().err
+
+
+def _failing_sites(monkeypatch):
+    from types import SimpleNamespace
+
+    import requests
+
+    def get(url):
+        if "cboe" in url:
+            raise requests.ConnectionError("down")
+        return SimpleNamespace(status_code=403, text="", content=b"")
+    monkeypatch.setattr("ccp_pqd.cli.http_get", get)
+
+
+def test_fetch_reports_each_source_that_fails_and_carries_on(tmp_path, capsys, monkeypatch):
+    _failing_sites(monkeypatch)
+    assert main(["--workdir", str(tmp_path), "fetch", "cboe_clear_europe", "ccp_austria"]) == 1
+    err = capsys.readouterr().err
+    assert "cboe_clear_europe" in err and "ccp_austria" in err and "403" in err and "Traceback" not in err
+
+
+def test_discover_reports_each_source_that_fails_and_carries_on(tmp_path, capsys, monkeypatch):
+    _failing_sites(monkeypatch)
+    assert main(["--workdir", str(tmp_path), "discover", "cboe_clear_europe", "ccp_austria"]) == 1
+    err = capsys.readouterr().err
+    assert "cboe_clear_europe" in err and "ccp_austria: HTTP 403" in err
+
+
+def test_build_summary_names_unreadable_files_and_undated_rows(tmp_path, capsys):
+    wd = Workdir.at(tmp_path)
+    write_wide_xlsx(wd.raw / "ecc" / "ECC_PQD_2026Q1.xlsx", "s", 0, ["ReportDate", "6.1.1"],
+                    [["2026-03-31", 1], [None, 5]])
+    (wd.raw / "ecc" / "broken_2026Q2.xlsx").write_bytes(b"<html>error</html>")
+    assert main(["--workdir", str(tmp_path), "build", "ecc"]) == 0
+    out = capsys.readouterr().out
+    assert "could not be read" in out and "raw/ecc/broken_2026Q2.xlsx" in out and "no report date" in out

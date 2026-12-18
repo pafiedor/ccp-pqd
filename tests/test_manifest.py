@@ -47,7 +47,7 @@ def test_two_files_from_one_url_are_two_rows(wd):
 
 def test_manifest_ignores_hidden_files_and_folders_outside_the_universe(wd):
     _put(wd, "ecc", ".DS_Store", b"x")
-    _put(wd, "ice_irm", "x.zip", b"x")
+    _put(wd, "board_papers", "x.zip", b"x")
     assert build_manifest(wd).empty
 
 

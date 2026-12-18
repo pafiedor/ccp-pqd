@@ -37,8 +37,12 @@ def _text(value) -> str | None:
     return None if is_blank(value) else str(value).strip()
 
 
-def parse_rows(rows: list[list], meta: dict) -> tuple[list[dict], list[dict]]:
-    """Records from one sheet, as (wide-layout records, long-layout records). One of the two is empty."""
+def parse_rows(rows: list[list], meta: dict, counts: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """Records from one sheet, as (wide-layout records, long-layout records). One of the two is empty.
+
+    Rows with no report date are skipped. Where such a row still holds a value, `counts["undated_rows"]`
+    is increased, so the caller can report it.
+    """
     wide, long_ = [], []
     h = _header_index(rows)
     if h is None:
@@ -50,6 +54,8 @@ def parse_rows(rows: list[list], meta: dict) -> tuple[list[dict], list[dict]]:
     if field_columns:
         for sheet_row, r in enumerate(rows[h + 1:], start=h + 2):
             if not r or is_blank(r[0]):
+                if r and counts is not None and any(j < len(r) and not is_blank(r[j]) for j, _ in field_columns):
+                    counts["undated_rows"] = counts.get("undated_rows", 0) + 1
                 continue
             base = dict(meta, rec=sheet_row)  # the sheet row links the fields of one record
             for j, key, _ in columns:
@@ -70,6 +76,8 @@ def parse_rows(rows: list[list], meta: dict) -> tuple[list[dict], list[dict]]:
 
         for r in rows[h + 1:]:
             if not r or is_blank(r[0]):
+                if r and counts is not None and cell(r, "value") is not None:
+                    counts["undated_rows"] = counts.get("undated_rows", 0) + 1
                 continue
             code, value = norm_code(cell(r, "reference") or ""), cell(r, "value")
             if not code or value is None:
@@ -82,8 +90,15 @@ def parse_rows(rows: list[list], meta: dict) -> tuple[list[dict], list[dict]]:
     return wide, long_
 
 
-def parse_ccp(wd: Workdir, ccp_id: str, inventory: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Long table and revisions table for one CCP, from the files the inventory marks as standard."""
+def parse_ccp(wd: Workdir, ccp_id: str, inventory: pd.DataFrame,
+              issues: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Long table and revisions table for one CCP, from the files the inventory marks as standard.
+
+    A file that cannot be read in full is left out and recorded in `issues["unreadable"]` as
+    (path, reason); `issues["undated_rows"]` counts skipped rows that held a value but no report date.
+    """
+    issues = issues if issues is not None else {}
+    issues.setdefault("unreadable", [])
     wide, long_, revisions = [], [], []
     files = inventory[(inventory.ccp_id == ccp_id) & (inventory.std_sheets.fillna("") != "")]
     for f in files.itertuples():
@@ -91,26 +106,31 @@ def parse_ccp(wd: Workdir, ccp_id: str, inventory: pd.DataFrame) -> tuple[pd.Dat
             continue
         path = wd.physical(f.path)
         meta = {"ccp_id": ccp_id, "src_path": f.path, "file_period": file_period(path.name)}
-        n_wide, n_long = len(wide), len(long_)
-        if f.ext == "csv":
-            with open(path, encoding="utf-8-sig", errors="replace") as fh:
-                rows = list(csv.reader(fh))
-            a, b = parse_rows(rows, dict(meta, src_sheet=path.name))
-            wide += a
-            long_ += b
-        else:
-            workbook = CalamineWorkbook.from_path(str(path))
-            for sheet in f.std_sheets.split(";"):
-                rows = workbook.get_sheet_by_name(sheet).to_python()
-                if sheet.lower().startswith("revision"):
-                    header = rows[0] if rows else []
-                    revisions += [
-                        dict(meta, src_sheet=sheet, **{str(k): str(v) for k, v in zip(header, r, strict=False)})
-                        for r in rows[1:] if r and not is_blank(r[0])]
-                    continue
-                a, b = parse_rows(rows, dict(meta, src_sheet=sheet))
+        n_wide, n_long, n_rev = len(wide), len(long_), len(revisions)
+        try:
+            if f.ext == "csv":
+                with open(path, encoding="utf-8-sig", errors="replace") as fh:
+                    rows = list(csv.reader(fh))
+                a, b = parse_rows(rows, dict(meta, src_sheet=path.name), issues)
                 wide += a
                 long_ += b
+            else:
+                workbook = CalamineWorkbook.from_path(str(path))
+                for sheet in f.std_sheets.split(";"):
+                    rows = workbook.get_sheet_by_name(sheet).to_python()
+                    if sheet.lower().startswith("revision"):
+                        header = rows[0] if rows else []
+                        revisions += [
+                            dict(meta, src_sheet=sheet, **{str(k): str(v) for k, v in zip(header, r, strict=False)})
+                            for r in rows[1:] if r and not is_blank(r[0])]
+                        continue
+                    a, b = parse_rows(rows, dict(meta, src_sheet=sheet), issues)
+                    wide += a
+                    long_ += b
+        except Exception as exc:  # noqa: BLE001  one unreadable file must not stop the build
+            del wide[n_wide:], long_[n_long:], revisions[n_rev:]
+            issues["unreadable"].append((f.path, f"ERR {exc.__class__.__name__}: {str(exc)[:100]}"))
+            continue
         if len(wide) > n_wide:  # the file has wide sheets: its long sheet would double count
             del long_[n_long:]
 

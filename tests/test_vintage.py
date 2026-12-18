@@ -91,3 +91,12 @@ def test_rows_without_any_quarter_are_in_neither_selection():
     d = select_point_in_time(assign_vintage(frame({"src_path": "raw/x/undated.xlsx", "file_period": "",
                                                    "report_date": "2018-02-15"})))
     assert not d.pit.any() and not d.latest.any()
+
+
+def test_revised_copy_of_a_file_is_latest_and_the_original_stays_point_in_time():
+    a = {"src_path": "raw/x/f_2026Q1.xlsx", "file_period": "2026Q1", "report_date": "2026-03-31", "value_raw": "5"}
+    b = {**a, "src_path": "raw/x/f_2026Q1.rev20261218.xlsx", "value_raw": "6"}
+    c = {**a, "src_path": "raw/x/f_2026Q1.rev20270105.xlsx", "value_raw": "7"}
+    d = select_point_in_time(assign_vintage(frame(b, a, c)))
+    assert list(d.pit) == [False, True, False] and list(d.latest) == [False, False, True]
+    assert not d.multi_row.any()
