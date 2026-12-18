@@ -45,3 +45,9 @@ def test_quality_flags_reproduce_the_baseline(built):
 
 def test_codebook_reproduces_the_baseline(built):
     assert_same_csv(build_codebook(built[0]), Path(BASE) / "codebook.csv")
+
+
+def test_total_im_panel_reproduces_the_baseline(built):
+    from ccp_pqd.panels import total_im
+    fx = pd.read_csv(Path(RAW) / "data" / "ecb_exr_daily.csv", usecols=["CURRENCY", "TIME_PERIOD", "OBS_VALUE"])
+    assert_same_csv(total_im(built[1], fx), Path(BASE) / "panel_im_total.csv")
