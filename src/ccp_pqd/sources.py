@@ -70,10 +70,11 @@ SOURCES: dict[str, Source] = {s.ccp_id: s for s in [
           r"(?i)Quantitative_Disclosure"),
     _page("omiclear", "https://www.omiclear.pt/en/periodic-reports",
           r"(?i)files/20\d\d-\d\d/20\d\d\.zip$|inline-files/20\d\d\.zip$", note="One archive per year."),
-    _manual("nasdaq_clearing", "https://www.nasdaq.com/solutions/nasdaq-clearing-risk-management",
+    _manual("nasdaq_clearing", "https://www.nasdaq.com/solutions/about-nasdaq-clearing",
             _BY_HAND.format("nasdaq_clearing")),
     _manual("skdd_ccp", "https://www.skdd-ccp.hr", _BY_HAND.format("skdd_ccp")),
-    _manual("bme_clearing", "https://www.bmeclearing.es", _BY_HAND.format("bme_clearing")),
+    _manual("bme_clearing", "https://www.bmeclearing.es/ing/Resources/CPMI-IOSCO",
+            _BY_HAND.format("bme_clearing")),
     _manual("ccp_ro", "https://www.ccp.ro", "Authorised in July 2026; no disclosure published yet."),
 ]}
 
